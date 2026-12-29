@@ -69,6 +69,14 @@ legend{font-weight:650;margin-bottom:8px;padding:0}
 .opts.cap :checked+span{background:var(--c)}.opts.cap :checked+span .flamme{color:var(--n)}
 .opts :focus-visible+span{outline:3px solid var(--clair);outline-offset:3px}
 
+/* Cartes écrites par le couple */
+.perso form{flex:none;margin-top:14px}.perso form>label{display:block;font-weight:650;margin-bottom:12px}
+textarea{display:block;width:100%;margin-top:6px;padding:12px 16px;border:2px solid rgba(255,241,224,.45);border-radius:14px;background:transparent;color:inherit;font:500 1.1rem/1.4 "Hanken Grotesk",sans-serif;resize:vertical}
+textarea:focus{outline:0;border-color:var(--c1)}
+.perso .note{margin:-4px 0 16px}.perso fieldset{margin:0}.perso .papier{cursor:auto;overflow-wrap:anywhere}
+.opts.quatre{grid-template-columns:1fr 1fr}.opts.quatre span{grid-template-columns:auto 1fr;align-items:center}.opts.quatre .flamme{grid-row:auto;width:20px;height:26px;margin-right:10px}
+.opts.quatre :checked+span{background:var(--c)}.opts.quatre :checked+span .flamme{color:var(--n)}
+
 /* Envies */
 .passer h1{font-size:clamp(2.8rem,15vw,4.4rem);margin:4px 0 16px;overflow-wrap:anywhere}
 .points{display:flex;gap:5px}
@@ -104,7 +112,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .pochette:not(.ouverte) .dedans{visibility:hidden}
 .genre{font-weight:700;padding:3px 14px;border-radius:99px;background:var(--c);color:var(--n)}
 .dedans h3{font-size:clamp(1.7rem,8vw,2.2rem)}
-.texte{font-size:1.2rem;line-height:1.42;max-width:19em}
+.texte{overflow-wrap:anywhere;font-size:1.2rem;line-height:1.42;max-width:19em}
 .grattoir{position:relative;flex:none;height:62px;min-height:62px;border-radius:0 0 12px 12px;padding:0;overflow:visible;touch-action:pan-y;color:#f0d9c0;
   background:#4a2427 radial-gradient(rgba(255,220,190,.2) 1.1px,transparent 1.4px) 0 0/7px 7px;border-top:4px solid var(--n)}
 .grattoir:disabled{opacity:1}

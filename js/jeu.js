@@ -1,19 +1,19 @@
 /*
  * À petit feu : jeu de cartes pour deux adultes, sur un seul téléphone. Aucune dépendance.
- * La partie vit dans sessionStorage (effacée avec l'onglet). Seul un pense-bête de surprise,
- * gardé à la demande, est écrit dans localStorage. Rien n'est envoyé sur Internet.
+ * La partie vit dans sessionStorage (effacée avec l'onglet). Seuls les pense-bêtes de surprise,
+ * gardés à la demande, et les cartes écrites par le couple vont dans localStorage. Rien n'est envoyé sur Internet.
  */
 (function () {
   'use strict';
   const app = document.getElementById('app'), dlg = document.getElementById('pause');
   const NIVEAUX = {
     1: ['Étincelle', 'Regards, confidences, premiers frissons'],
-    2: ['Braise', 'Massages, câlins et mains tendres'],
-    3: ['Flamme', 'Des baisers, de toutes les façons'],
-    4: ['Flamme bleue', 'Défis à deux, au plus près']
+    2: ['Braise', 'Massages, mains baladeuses, un vêtement en moins'],
+    3: ['Flamme', 'Baisers, ordres et interdits'],
+    4: ['Flamme bleue', 'Corps à corps, sans se presser']
   };
   const REPONSES = [['oui', 'J’en ai envie'], ['ok', 'Pourquoi pas'], ['non', 'Pas ce soir']];
-  const CHANCE_SURPRISE = .3, CLE = 'apf.partie', BONS = 'apf.bons';
+  const CHANCE_SURPRISE = .3, CLE = 'apf.partie', BONS = 'apf.bons', PERSO = 'apf.cartes', MAX_PERSO = 60;
   let D, S, chrono = 0, veille = null, sonCtx = null;
 
   /* ---------- Outils ---------- */
@@ -34,7 +34,9 @@
       .replace(/\{toi\}/g, function () { return nom(toi); }).replace(/\{moi\}/g, function () { return nom(moi); });
   };
   const de = function (n) { return (voyelle(n) ? 'd’' : 'de ') + esc(n); };
-  const carte = function (id) { return D.cartes.concat(D.surprises).find(function (c) { return c.id === id; }); };
+  /* Cartes écrites par le couple : « @ » y tient lieu du prénom de l'autre */
+  const perso = function () { const l = lire(localStorage, PERSO); return Array.isArray(l) ? l : []; };
+  const carte = function (id) { return D.cartes.concat(D.surprises, perso()).find(function (c) { return c.id === id; }); };
   function note(freq, quand, duree) {
     if (S && S.muet) return;
     try {
@@ -81,8 +83,9 @@
     ecran('accueil', '<div class="centre">' + Dessins.embleme + '<h1>À petit feu</h1><p class="accroche">Deux joueurs, un téléphone, et toute la soirée pour faire monter la température.</p></div>' +
       '<div class="bas"><button id="go">Craquer une allumette</button>' +
       (bons.length ? '<button id="bons" class="doux">Surprises à offrir (' + bons.length + ')</button>' : '') +
+      '<button id="perso" class="doux">Vos propres cartes' + (perso().length ? ' (' + perso().length + ')' : '') + '</button>' +
       '<button id="regles" class="lien">Comment on joue</button></div>');
-    clic('#go', function () { prenoms(); }); clic('#regles', regles); clic('#bons', mesBons);
+    clic('#perso', function () { mesCartes(); }); clic('#go', function () { prenoms(); }); clic('#regles', regles); clic('#bons', mesBons);
   }
 
   function regles() {
@@ -92,7 +95,7 @@
       '<li><b>Pas envie ?</b> Prenez-en une autre. C’est sans pénalité et sans explication.</li>' +
       '<li><b>Les surprises</b> rejoignent votre pile sans être lues. À la fin, la plus grosse pile gagne : l’autre en pioche deux au hasard et choisit celle qu’il offrira dans les semaines à venir. À égalité, chacun en offre une.</li></ol>' +
       '<p class="encart"><b>Stop veut dire stop.</b> Un oui peut changer à tout moment. Le bouton Stop, en haut de l’écran, arrête tout. Rien n’est imposé, à aucun moment.</p>' +
-      '<p class="note">Vos réponses s’effacent quand vous fermez l’onglet. Rien n’est envoyé sur Internet.</p>' +
+      '<p class="note">Vos réponses s’effacent quand vous fermez l’onglet. Vos propres cartes restent sur ce téléphone jusqu’à ce que vous les effaciez. Rien n’est envoyé sur Internet.</p>' +
       '<div class="bas"><button id="ret">Compris</button></div>');
     clic('#ret', accueil);
   }
@@ -106,6 +109,31 @@
     }).join('') + '</div><div class="bas"><button id="ret" class="doux">Retour</button></div>');
     clic('#ret', accueil);
     clic('.fait', function (b) { bons.splice(+b.dataset.i, 1); ecrire(localStorage, BONS, bons.length ? bons : null); if (bons.length) mesBons(); else accueil(); });
+  }
+
+  function mesCartes(niv) {
+    const l = perso();
+    ecran('perso', '<h1>Vos propres cartes</h1><p>Écrivez-les et relisez-les à deux : vos limites secrètes ne s’y appliquent pas. Elles restent sur ce téléphone.</p>' +
+      '<form id="f"><label>Titre<input name="titre" maxlength="30" autocomplete="off" placeholder="Facultatif"></label>' +
+      '<label>Ce qu’il faut faire<textarea name="texte" maxlength="180" rows="3" aria-describedby="astuce"></textarea></label><p id="astuce" class="note">Écris @ pour le prénom de l’autre : « Embrasse @ ».</p>' +
+      '<fieldset><legend>Niveau</legend><div class="opts quatre">' + [1, 2, 3, 4].map(function (n) {
+        return '<label style="--c:var(--c' + n + ')"><input type="radio" name="niveau" value="' + n + '"' + (n === (niv || 3) ? ' checked' : '') + '><span>' + Dessins.flamme() + '<b>' + NIVEAUX[n][0] + '</b></span></label>';
+      }).join('') + '</div></fieldset><p class="erreur" role="alert"></p><button>Ajouter la carte</button></form>' +
+      '<div class="liste">' + l.map(function (c) {
+        return '<div class="papier" style="--c:var(--c' + c.niveau + ')"><h2>' + esc(c.titre) + '</h2><p>' + esc(c.texte) + '</p><button data-x="' + esc(c.id) + '" aria-label="Effacer la carte ' + esc(c.titre) + '">Effacer</button></div>';
+      }).join('') + '</div><div class="bas"><button id="ret" class="doux">Retour</button></div>');
+    clic('#ret', accueil);
+    clic('[data-x]', function (b) { const reste = perso().filter(function (c) { return c.id !== b.dataset.x; }); ecrire(localStorage, PERSO, reste.length ? reste : null); mesCartes(niv); });
+    $('#f').onsubmit = function (e) {
+      e.preventDefault();
+      const t = e.target.texte.value.trim().replace(/\s+/g, ' '), n = +e.target.niveau.value, tous = perso();
+      const dire = function (m) { $('.erreur').textContent = m; };
+      if (!t) { dire('Écrivez d’abord ce qu’il faut faire.'); e.target.texte.focus(); return; }
+      if (tous.length >= MAX_PERSO) { dire('Vous avez déjà ' + MAX_PERSO + ' cartes. Effacez-en une pour continuer.'); return; }
+      const c = { id: 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), niveau: n, type: 'perso', titre: e.target.titre.value.trim() || 'Rien que pour nous', texte: t };
+      if (!ecrire(localStorage, PERSO, [c].concat(tous))) { dire('Ce navigateur refuse de garder la carte, peut-être à cause de la navigation privée.'); return; }
+      mesCartes(n);
+    };
   }
 
   /* ---------- Préparation ---------- */
@@ -182,8 +210,8 @@
 
   /* ---------- Partie ---------- */
   function paquet(n) {
-    return D.cartes.filter(function (c) { return c.niveau === n && permise(c); }).map(function (c) {
-      return [Math.random() * ((c.themes || []).some(partage) ? .55 : 1), c.id];
+    return D.cartes.concat(perso()).filter(function (c) { return c.niveau === n && permise(c); }).map(function (c) {
+      return [Math.random() * (c.type === 'perso' ? .35 : (c.themes || []).some(partage) ? .55 : 1), c.id];
     }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
   }
   function commencer() {
@@ -218,6 +246,7 @@
       (r.taille ? Array.from({ length: r.taille }, function (_, k) { return '<i class="' + (k < S.tour ? 'brulee' : k === S.tour ? 'encours' : '') + '"></i>'; }).join('') : '<span>Carte ' + (S.tour + 1) + '</span>') + '</div>', n);
     clic('#stop', pause);
     clic('[data-p]', function (b) { const p = +b.dataset.p; if (r.mode === 'libre') S.niv = p; else S.decal = p - auto(); tour(); });
+    if (S.carte && S.carte.id && !carte(S.carte.id)) S.carte = null; /* carte effacée depuis un autre onglet */
     if (S.carte) ouvrir(true); else fermee();
     garder();
   }
@@ -253,6 +282,8 @@
       S.piles[S.actif].push(id); S.dejaSurprise = true; S.carte = { surprise: n };
     } else {
       if (!S.paquets[n].length) { S.paquets[n] = paquet(n).filter(function (id) { return id !== S.derniere; }); }
+      S.paquets[n] = S.paquets[n].filter(carte);
+      if (!S.paquets[n].length) S.paquets[n] = paquet(n);
       S.carte = { id: S.paquets[n].shift() }; S.derniere = S.carte.id;
     }
     ouvrir(false); garder();
@@ -275,8 +306,8 @@
     } else {
       const k = carte(c.id);
       p.style.setProperty('--c', 'var(--c' + k.niveau + ')');
-      const genre = { geste: 'À toi', confidence: 'Confidence', choix: esc(toi) + ' décide', des: 'Coup de dés', duo: 'Tous les deux' }[k.type];
-      d.innerHTML = '<p class="genre">' + genre + '</p><h3>' + esc(k.titre) + '</h3><p class="texte">' + phrase(k.texte, moi, toi) + '</p><div class="plus"></div>';
+      const genre = { geste: 'À toi', confidence: 'Confidence', choix: esc(toi) + ' décide', des: 'Coup de dés', duo: 'Tous les deux', perso: 'Votre carte' }[k.type];
+      d.innerHTML = '<p class="genre">' + genre + '</p><h3>' + esc(k.titre) + '</h3><p class="texte">' + phrase(k.type === 'perso' ? k.texte.replace(/@/g, '{toi}') : k.texte, moi, toi) + '</p><div class="plus"></div>';
       $('.bas').innerHTML = '<button id="fait">C’est fait</button><button id="autre" class="doux">Une autre</button>';
       clic('#fait', function () { S.carte = null; S.dejaSurprise = false; S.tour++; S.actif = 1 - S.actif; tour(); });
       clic('#autre', function () { S.carte = null; tour(); });
@@ -369,7 +400,7 @@
 
   function choisir(k, pour, par, ids) {
     const deux = ids.length === 2;
-    ecran('choisir', '<h1>' + (deux ? 'Laquelle vas-tu offrir ?' : 'Voici ta mission') + '</h1><p>À offrir à ' + esc(S.noms[pour]) + ' dans les semaines à venir, si l’envie est là pour vous deux.</p><div class="liste">' + ids.map(function (id) {
+    ecran('choisir', '<h1>' + (deux ? 'Laquelle <span style="white-space:nowrap">vas-tu</span> offrir ?' : 'Voici ta mission') + '</h1><p>À offrir à ' + esc(S.noms[pour]) + ' dans les semaines à venir, si l’envie est là pour vous deux.</p><div class="liste">' + ids.map(function (id) {
       const c = carte(id);
       return '<label class="papier" style="--c:var(--c' + c.niveau + ')"><input type="radio" name="s" value="' + id + '"' + (deux ? '' : ' checked') + '><h2>' + esc(c.titre) + '</h2><p>' + esc(c.texte) + '</p></label>';
     }).join('') + '</div><label class="case"><input type="checkbox" id="garde"> Garder un pense-bête sur ce téléphone</label><div class="bas"><button id="ok"' + (deux ? ' disabled' : '') + '>C’est promis</button></div>', S.reglages.cap);
