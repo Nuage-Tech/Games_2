@@ -5,7 +5,7 @@ Un jeu de cartes sensuel et audacieux pour deux adultes, sur un seul téléphone
 HTML, CSS et JavaScript sans dépendance ni étape de construction. Pour l'essayer sur un ordinateur :
 `python3 -m http.server`, puis ouvrir `http://localhost:8000` (le double-clic sur `index.html` ne suffit pas, à cause du chargement des cartes).
 
-- `data/cartes.json` : 144 cartes et 40 surprises, en quatre niveaux. Une ligne par carte.
+- `data/cartes.json` : 180 cartes et 50 surprises, en cinq niveaux. Une ligne par carte.
 - `js/jeu.js` : le déroulement de la partie. `js/dessins.js` : les pochettes d'allumettes.
 - `css/jeu.css` : l'apparence. `assets/fonts/` : polices et licences.
 
@@ -13,11 +13,13 @@ HTML, CSS et JavaScript sans dépendance ni étape de construction. Pour l'essay
 
 Copier une ligne de `cartes` et lui donner un `id` nouveau. Champs :
 
-- `niveau` : 1 Étincelle, 2 Braise, 3 Flamme, 4 Flamme bleue.
-- `type` : `geste`, `confidence`, `duo`, `choix` (avec deux propositions dans `choix`) ou `des`.
+- `niveau` : 1 Étincelle, 2 Braise, 3 Flamme, 4 Flamme bleue, 5 Brasier.
+- `type` : `geste`, `confidence`, `duo`, `choix` (avec deux propositions dans `choix`), `des` ou `suite` (trois `etapes`, chacune avec son texte et sa durée en secondes).
 - `texte` : `{toi}` est remplacé par le prénom du partenaire. Éviter les accords au masculin ou au féminin, pour que la carte convienne à tous les couples.
 - `duree` (facultatif) : minuteur, en secondes.
 - `themes` (facultatif) : thèmes du questionnaire secret. Si l'un des deux répond « Pas ce soir », la carte ne sort pas. Toute carte où l'on retire un vêtement porte `tenue`, toute carte où l'on obéit porte `ordres`.
+
+Le mode « Rien que du brûlant » ne tire que les niveaux 4 et 5 (`BRULANT` dans `js/jeu.js`).
 
 ## Vos propres cartes
 
