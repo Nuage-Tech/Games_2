@@ -1,19 +1,21 @@
 /*
  * À petit feu : jeu de cartes pour deux adultes, sur un seul téléphone. Aucune dépendance.
- * La partie vit dans sessionStorage (effacée avec l'onglet). Seul un pense-bête de surprise,
- * gardé à la demande, est écrit dans localStorage. Rien n'est envoyé sur Internet.
+ * La partie vit dans sessionStorage (effacée avec l'onglet). Seuls les pense-bêtes de surprise,
+ * gardés à la demande, et les cartes écrites par le couple vont dans localStorage. Rien n'est envoyé sur Internet.
  */
 (function () {
   'use strict';
   const app = document.getElementById('app'), dlg = document.getElementById('pause');
   const NIVEAUX = {
     1: ['Étincelle', 'Regards, confidences, premiers frissons'],
-    2: ['Braise', 'Massages, câlins et mains tendres'],
-    3: ['Flamme', 'Des baisers, de toutes les façons'],
-    4: ['Flamme bleue', 'Défis à deux, au plus près']
+    2: ['Braise', 'Massages, mains baladeuses, un vêtement en moins'],
+    3: ['Flamme', 'Baisers, ordres et interdits'],
+    4: ['Flamme bleue', 'Corps à corps, sans se presser'],
+    5: ['Brasier', 'Défis en trois actes, prise de contrôle']
   };
   const REPONSES = [['oui', 'J’en ai envie'], ['ok', 'Pourquoi pas'], ['non', 'Pas ce soir']];
-  const CHANCE_SURPRISE = .3, CLE = 'apf.partie', BONS = 'apf.bons';
+  const CHANCE_SURPRISE = .3, CLE = 'apf.partie', BONS = 'apf.bons', PERSO = 'apf.cartes', MAX_PERSO = 60;
+  const MAX = 5, BRULANT = 4; /* le mode brûlant ne tire rien en dessous de ce niveau */
   let D, S, chrono = 0, veille = null, sonCtx = null;
 
   /* ---------- Outils ---------- */
@@ -34,7 +36,9 @@
       .replace(/\{toi\}/g, function () { return nom(toi); }).replace(/\{moi\}/g, function () { return nom(moi); });
   };
   const de = function (n) { return (voyelle(n) ? 'd’' : 'de ') + esc(n); };
-  const carte = function (id) { return D.cartes.concat(D.surprises).find(function (c) { return c.id === id; }); };
+  /* Cartes écrites par le couple : « @ » y tient lieu du prénom de l'autre */
+  const perso = function () { const l = lire(localStorage, PERSO); return Array.isArray(l) ? l : []; };
+  const carte = function (id) { return D.cartes.concat(D.surprises, perso()).find(function (c) { return c.id === id; }); };
   function note(freq, quand, duree) {
     if (S && S.muet) return;
     try {
@@ -81,8 +85,9 @@
     ecran('accueil', '<div class="centre">' + Dessins.embleme + '<h1>À petit feu</h1><p class="accroche">Deux joueurs, un téléphone, et toute la soirée pour faire monter la température.</p></div>' +
       '<div class="bas"><button id="go">Craquer une allumette</button>' +
       (bons.length ? '<button id="bons" class="doux">Surprises à offrir (' + bons.length + ')</button>' : '') +
+      '<button id="perso" class="doux">Vos propres cartes' + (perso().length ? ' (' + perso().length + ')' : '') + '</button>' +
       '<button id="regles" class="lien">Comment on joue</button></div>');
-    clic('#go', function () { prenoms(); }); clic('#regles', regles); clic('#bons', mesBons);
+    clic('#perso', function () { mesCartes(); }); clic('#go', function () { prenoms(); }); clic('#regles', regles); clic('#bons', mesBons);
   }
 
   function regles() {
@@ -92,7 +97,7 @@
       '<li><b>Pas envie ?</b> Prenez-en une autre. C’est sans pénalité et sans explication.</li>' +
       '<li><b>Les surprises</b> rejoignent votre pile sans être lues. À la fin, la plus grosse pile gagne : l’autre en pioche deux au hasard et choisit celle qu’il offrira dans les semaines à venir. À égalité, chacun en offre une.</li></ol>' +
       '<p class="encart"><b>Stop veut dire stop.</b> Un oui peut changer à tout moment. Le bouton Stop, en haut de l’écran, arrête tout. Rien n’est imposé, à aucun moment.</p>' +
-      '<p class="note">Vos réponses s’effacent quand vous fermez l’onglet. Rien n’est envoyé sur Internet.</p>' +
+      '<p class="note">Vos réponses s’effacent quand vous fermez l’onglet. Vos propres cartes restent sur ce téléphone jusqu’à ce que vous les effaciez. Rien n’est envoyé sur Internet.</p>' +
       '<div class="bas"><button id="ret">Compris</button></div>');
     clic('#ret', accueil);
   }
@@ -106,6 +111,31 @@
     }).join('') + '</div><div class="bas"><button id="ret" class="doux">Retour</button></div>');
     clic('#ret', accueil);
     clic('.fait', function (b) { bons.splice(+b.dataset.i, 1); ecrire(localStorage, BONS, bons.length ? bons : null); if (bons.length) mesBons(); else accueil(); });
+  }
+
+  function mesCartes(niv) {
+    const l = perso();
+    ecran('perso', '<h1>Vos propres cartes</h1><p>Écrivez-les et relisez-les à deux : vos limites secrètes ne s’y appliquent pas. Elles restent sur ce téléphone.</p>' +
+      '<form id="f"><label>Titre<input name="titre" maxlength="30" autocomplete="off" placeholder="Facultatif"></label>' +
+      '<label>Ce qu’il faut faire<textarea name="texte" maxlength="180" rows="3" aria-describedby="astuce"></textarea></label><p id="astuce" class="note">Écris @ pour le prénom de l’autre : « Embrasse @ ».</p>' +
+      '<fieldset><legend>Niveau</legend><div class="opts quatre">' + [1, 2, 3, 4, 5].map(function (n) {
+        return '<label style="--c:var(--c' + n + ')"><input type="radio" name="niveau" value="' + n + '"' + (n === (niv || 4) ? ' checked' : '') + '><span>' + Dessins.flamme() + '<b>' + NIVEAUX[n][0] + '</b></span></label>';
+      }).join('') + '</div></fieldset><p class="erreur" role="alert"></p><button>Ajouter la carte</button></form>' +
+      '<div class="liste">' + l.map(function (c) {
+        return '<div class="papier" style="--c:var(--c' + c.niveau + ')"><h2>' + esc(c.titre) + '</h2><p>' + esc(c.texte) + '</p><button data-x="' + esc(c.id) + '" aria-label="Effacer la carte ' + esc(c.titre) + '">Effacer</button></div>';
+      }).join('') + '</div><div class="bas"><button id="ret" class="doux">Retour</button></div>');
+    clic('#ret', accueil);
+    clic('[data-x]', function (b) { const reste = perso().filter(function (c) { return c.id !== b.dataset.x; }); ecrire(localStorage, PERSO, reste.length ? reste : null); mesCartes(niv); });
+    $('#f').onsubmit = function (e) {
+      e.preventDefault();
+      const t = e.target.texte.value.trim().replace(/\s+/g, ' '), n = +e.target.niveau.value, tous = perso();
+      const dire = function (m) { $('.erreur').textContent = m; };
+      if (!t) { dire('Écrivez d’abord ce qu’il faut faire.'); e.target.texte.focus(); return; }
+      if (tous.length >= MAX_PERSO) { dire('Vous avez déjà ' + MAX_PERSO + ' cartes. Effacez-en une pour continuer.'); return; }
+      const c = { id: 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), niveau: n, type: 'perso', titre: e.target.titre.value.trim() || 'Rien que pour nous', texte: t };
+      if (!ecrire(localStorage, PERSO, [c].concat(tous))) { dire('Ce navigateur refuse de garder la carte, peut-être à cause de la navigation privée.'); return; }
+      mesCartes(n);
+    };
   }
 
   /* ---------- Préparation ---------- */
@@ -125,17 +155,25 @@
   }
 
   function soiree() {
-    const r = S.reglages || { cap: 4, mode: 'montee', taille: 12 };
+    const r = S.reglages || { cap: MAX, mode: 'montee', taille: 12 };
     const choix = function (nom, titre, l) {
       return '<fieldset><legend>' + titre + '</legend><div class="opts ' + nom + '">' + l.map(function (o) {
         return '<label' + (nom === 'cap' ? ' style="--c:var(--c' + o[0] + ')"' : '') + '><input type="radio" name="' + nom + '" value="' + o[0] + '"' + (String(r[nom]) === String(o[0]) ? ' checked' : '') + '><span>' + (nom === 'cap' ? Dessins.flamme() : '') + '<b>' + o[1] + '</b>' + (o[2] ? '<small>' + o[2] + '</small>' : '') + '</span></label>';
       }).join('') + '</div></fieldset>';
     };
     ecran('soiree', '<h1>Votre soirée</h1><form id="f">' +
-      choix('cap', 'Jusqu’où, ce soir ?', [1, 2, 3, 4].map(function (n) { return [n, NIVEAUX[n][0], NIVEAUX[n][1]]; })) +
-      choix('mode', 'Comment monte la température ?', [['montee', 'À petit feu', 'D’un niveau au suivant, tout en douceur'], ['libre', 'Au gré des envies', 'Vous choisissez la pochette à chaque tour']]) +
+      choix('cap', 'Jusqu’où, ce soir ?', [1, 2, 3, 4, 5].map(function (n) { return [n, NIVEAUX[n][0], NIVEAUX[n][1]]; })) +
+      choix('mode', 'Comment monte la température ?', [['montee', 'À petit feu', 'D’un niveau au suivant, tout en douceur'], ['libre', 'Au gré des envies', 'Vous choisissez la pochette à chaque tour'], ['brulant', 'Rien que du brûlant', 'Seulement ' + NIVEAUX[4][0] + ' et ' + NIVEAUX[5][0] + ', dès la première carte']]) +
       choix('taille', 'Combien de temps ?', [[12, '12 cartes'], [20, '20 cartes'], [0, 'Sans fin']]) +
       '<div class="bas"><button>' + (S.pret ? 'Rejouer' : 'Vos envies, en secret') + '</button></div></form>');
+    /* En mode brûlant, les premiers niveaux n'ont plus de sens : ils sont grisés */
+    const accorder = function () {
+      const f = $('#f'), b = f.mode.value === 'brulant';
+      f.cap.forEach(function (i) { i.disabled = b && +i.value < BRULANT; });
+      if (b && (!f.cap.value || +f.cap.value < BRULANT)) f.cap.value = MAX;
+    };
+    $('#f').mode.forEach(function (i) { i.onchange = accorder; });
+    accorder();
     $('#f').onsubmit = function (e) {
       e.preventDefault();
       S.reglages = { cap: +e.target.cap.value, mode: e.target.mode.value, taille: +e.target.taille.value };
@@ -166,7 +204,8 @@
     clic('#tout', function () { th.forEach(function (x) { S.rep[i][x.id] = 'ok'; }); envies(i, th.length); });
   }
   /* Une question n'est posée que si une carte du soir ou une surprise en dépend */
-  const utile = function (id) { return D.cartes.concat(D.surprises).some(function (c) { return c.niveau <= S.reglages.cap && (c.themes || []).includes(id); }); };
+  const bas = function () { return S.reglages.mode === 'brulant' ? BRULANT : 1; };
+  const utile = function (id) { return D.cartes.concat(D.surprises).some(function (c) { return c.niveau >= bas() && c.niveau <= S.reglages.cap && (c.themes || []).includes(id); }); };
   const ecarte = function (id) { return S.rep.some(function (r) { return r[id] === 'non'; }); };
   const partage = function (id) { return S.rep.every(function (r) { return r[id] === 'oui'; }); };
   const permise = function (c) { return !(c.themes || []).some(ecarte); };
@@ -182,14 +221,14 @@
 
   /* ---------- Partie ---------- */
   function paquet(n) {
-    return D.cartes.filter(function (c) { return c.niveau === n && permise(c); }).map(function (c) {
-      return [Math.random() * ((c.themes || []).some(partage) ? .55 : 1), c.id];
+    return D.cartes.concat(perso()).filter(function (c) { return c.niveau === n && permise(c); }).map(function (c) {
+      return [Math.random() * (c.type === 'perso' ? .35 : (c.themes || []).some(partage) ? .55 : 1), c.id];
     }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
   }
   function commencer() {
-    S.pret = true; S.tour = 0; S.actif = Math.random() < .5 ? 0 : 1; S.decal = 0; S.niv = 1; S.piles = [[], []]; S.carte = null; S.dejaSurprise = false;
+    S.pret = true; S.tour = 0; S.actif = Math.random() < .5 ? 0 : 1; S.decal = 0; S.niv = bas(); S.piles = [[], []]; S.carte = null; S.dejaSurprise = false;
     S.paquets = {}; S.surprises = {};
-    for (let n = 1; n <= S.reglages.cap; n++) {
+    for (let n = bas(); n <= S.reglages.cap; n++) {
       S.paquets[n] = paquet(n);
       S.surprises[n] = melange(D.surprises.filter(function (c) { return c.niveau === n && permise(c); }).map(function (c) { return c.id; }));
     }
@@ -198,9 +237,9 @@
   function niveau() {
     const r = S.reglages;
     if (r.mode === 'libre') return S.niv;
-    return Math.max(1, Math.min(r.cap, auto() + S.decal));
+    return Math.max(bas(), Math.min(r.cap, auto() + S.decal));
   }
-  const auto = function () { const r = S.reglages; return Math.min(r.cap, 1 + Math.floor(r.taille ? S.tour * r.cap / r.taille : S.tour / 6)); };
+  const auto = function () { const r = S.reglages, b = bas(); return Math.min(r.cap, b + Math.floor(r.taille ? S.tour * (r.cap - b + 1) / r.taille : S.tour / 6)); };
   const finie = function () { return S.reglages.taille && S.tour >= S.reglages.taille; };
 
   function tour() {
@@ -211,13 +250,15 @@
     }).join('') + '</div><button id="stop">Stop</button></header>' +
       '<h2 class="qui">À toi, ' + esc(moi) + '</h2>' +
       '<div class="zone"></div>' +
-      '<div class="piles" role="group" aria-label="Choisir une pochette">' + (r.cap > 1 ? Array.from({ length: r.cap }, function (_, k) {
+      '<div class="piles" role="group" aria-label="Choisir une pochette">' + (r.cap > bas() ? Array.from({ length: r.cap - bas() + 1 }, function (_, i) {
+        const k = bas() - 1 + i;
         return '<button data-p="' + (k + 1) + '" style="--c:var(--c' + (k + 1) + ')" aria-pressed="' + (k + 1 === n) + '">' + Dessins.flamme() + '<span>' + NIVEAUX[k + 1][0] + '</span></button>';
       }).join('') : '') + '</div><div class="bas"></div>' +
       '<div class="peigne" role="img" aria-label="' + (r.taille ? 'Carte ' + (S.tour + 1) + ' sur ' + r.taille : 'Carte ' + (S.tour + 1)) + '">' +
       (r.taille ? Array.from({ length: r.taille }, function (_, k) { return '<i class="' + (k < S.tour ? 'brulee' : k === S.tour ? 'encours' : '') + '"></i>'; }).join('') : '<span>Carte ' + (S.tour + 1) + '</span>') + '</div>', n);
     clic('#stop', pause);
     clic('[data-p]', function (b) { const p = +b.dataset.p; if (r.mode === 'libre') S.niv = p; else S.decal = p - auto(); tour(); });
+    if (S.carte && S.carte.id && !carte(S.carte.id)) S.carte = null; /* carte effacée depuis un autre onglet */
     if (S.carte) ouvrir(true); else fermee();
     garder();
   }
@@ -253,6 +294,8 @@
       S.piles[S.actif].push(id); S.dejaSurprise = true; S.carte = { surprise: n };
     } else {
       if (!S.paquets[n].length) { S.paquets[n] = paquet(n).filter(function (id) { return id !== S.derniere; }); }
+      S.paquets[n] = S.paquets[n].filter(carte);
+      if (!S.paquets[n].length) S.paquets[n] = paquet(n);
       S.carte = { id: S.paquets[n].shift() }; S.derniere = S.carte.id;
     }
     ouvrir(false); garder();
@@ -275,8 +318,8 @@
     } else {
       const k = carte(c.id);
       p.style.setProperty('--c', 'var(--c' + k.niveau + ')');
-      const genre = { geste: 'À toi', confidence: 'Confidence', choix: esc(toi) + ' décide', des: 'Coup de dés', duo: 'Tous les deux' }[k.type];
-      d.innerHTML = '<p class="genre">' + genre + '</p><h3>' + esc(k.titre) + '</h3><p class="texte">' + phrase(k.texte, moi, toi) + '</p><div class="plus"></div>';
+      const genre = { geste: 'À toi', confidence: 'Confidence', choix: esc(toi) + ' décide', des: 'Coup de dés', duo: 'Tous les deux', suite: 'En trois actes', perso: 'Votre carte' }[k.type];
+      d.innerHTML = '<p class="genre">' + genre + '</p><h3>' + esc(k.titre) + '</h3><p class="texte">' + phrase(k.type === 'perso' ? k.texte.replace(/@/g, '{toi}') : k.texte, moi, toi) + '</p><div class="plus"></div>';
       $('.bas').innerHTML = '<button id="fait">C’est fait</button><button id="autre" class="doux">Une autre</button>';
       clic('#fait', function () { S.carte = null; S.dejaSurprise = false; S.tour++; S.actif = 1 - S.actif; tour(); });
       clic('#autre', function () { S.carte = null; tour(); });
@@ -288,8 +331,8 @@
 
   /** Dés, choix du partenaire et minuteur. */
   function extras(k) {
-    const z = $('.plus'), c = S.carte;
-    const minuteur = k.duree ? '<button class="minuteur" id="min"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle class="arc" cx="22" cy="22" r="18" pathLength="1"/></svg><span>' + duree(k.duree) + '</span></button>' : '';
+    const z = $('.plus'), c = S.carte, temps = tempsDe(k);
+    const minuteur = temps ? '<button class="minuteur" id="min"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle class="arc" cx="22" cy="22" r="18" pathLength="1"/></svg><span>' + duree(temps) + '</span></button>' : '';
     if (k.type === 'des') {
       z.innerHTML = '<div class="des" aria-live="polite">' + [0, 1, 2].map(function (i) { return '<span>' + (c.des ? esc(c.des[i]) : '?') + '</span>'; }).join('') + '</div><div class="outils"><button id="lancer">' + (c.des ? 'Relancer' : 'Lancer les dés') + '</button>' + (c.des ? minuteur : '') + '</div>';
       clic('#lancer', function (b) {
@@ -302,29 +345,35 @@
           if (++t > (calme() ? 0 : 7)) { clearInterval(id); c.des = l.map(hasard); garder(); extras(k); }
         }, 80);
       });
+    } else if (k.type === 'suite') {
+      const i = c.etape || 0, der = i === k.etapes.length - 1;
+      z.innerHTML = '<p class="etape" aria-live="polite"><b>' + (i + 1) + '/' + k.etapes.length + '</b> ' + phrase(k.etapes[i][0], S.noms[S.actif], S.noms[1 - S.actif]) + '</p><div class="outils">' + minuteur + (der ? '' : '<button id="acte">Étape suivante</button>') + '</div>';
+      clic('#acte', function () { clearInterval(chrono); chrono = 0; c.etape = i + 1; vibre(20); garder(); extras(k); const b = $('#acte') || $('#min'); if (b) b.focus({ preventScroll: true }); });
     } else if (k.type === 'choix') {
       z.innerHTML = '<div class="duel">' + k.choix.map(function (x, i) { return '<button data-c="' + i + '" aria-pressed="' + (c.choix === i) + '">' + esc(x) + '</button>'; }).join('') + '</div>' + (c.choix !== undefined ? minuteur : '');
       clic('[data-c]', function (b) { c.choix = +b.dataset.c; garder(); extras(k); });
     } else z.innerHTML = minuteur;
     clic('#min', function (b) {
       clearInterval(chrono);
-      if (chrono) { chrono = 0; b.classList.remove('court'); b.style.removeProperty('--t'); b.lastChild.textContent = duree(k.duree); return; }
+      if (chrono) { chrono = 0; b.classList.remove('court'); b.style.removeProperty('--t'); b.lastChild.textContent = duree(temps); return; }
       note(660, 0, .01); /* débloque le son pendant le toucher */
-      const fin = Date.now() + k.duree * 1000;
+      const fin = Date.now() + temps * 1000;
       b.classList.add('court');
       const pas = function () {
         const r = Math.max(0, fin - Date.now());
-        b.style.setProperty('--t', r / (k.duree * 1000)); b.lastChild.textContent = duree(Math.ceil(r / 1000));
+        b.style.setProperty('--t', r / (temps * 1000)); b.lastChild.textContent = duree(Math.ceil(r / 1000));
         if (!r) { clearInterval(chrono); chrono = 0; b.classList.remove('court'); b.lastChild.textContent = 'Temps écoulé… ou pas'; vibre([120, 80, 120]); note(523, 0, 1.1); note(659, .22, 1.1); note(784, .44, 1.6); }
       };
       chrono = setInterval(pas, 200); pas();
     });
   }
+  /* Une carte en trois actes a une durée par acte */
+  const tempsDe = function (k) { return k.etapes ? k.etapes[S.carte.etape || 0][1] : k.duree; };
   const duree = function (s) { return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + String(s % 60).padStart(2, '0') : ''); };
 
   function pause() {
     clearInterval(chrono); chrono = 0;
-    const m = $('#min'); if (m) { m.classList.remove('court'); m.style.removeProperty('--t'); m.lastChild.textContent = duree(carte(S.carte.id).duree); }
+    const m = $('#min'); if (m) { m.classList.remove('court'); m.style.removeProperty('--t'); m.lastChild.textContent = duree(tempsDe(carte(S.carte.id))); }
     dlg.innerHTML = '<h2 id="ptitre">On s’arrête</h2><p>Prenez un verre d’eau, parlez-vous, serrez-vous. La suite peut attendre, ou ne pas venir.</p>' +
       '<button id="rep" autofocus>Reprendre</button><button id="finir" class="doux">Finir la partie</button><button id="son" class="lien">' + (S.muet ? 'Remettre le son' : 'Couper le son') + '</button><button id="quit" class="lien">Effacer la partie et quitter</button>';
     dlg.showModal();
@@ -369,7 +418,7 @@
 
   function choisir(k, pour, par, ids) {
     const deux = ids.length === 2;
-    ecran('choisir', '<h1>' + (deux ? 'Laquelle vas-tu offrir ?' : 'Voici ta mission') + '</h1><p>À offrir à ' + esc(S.noms[pour]) + ' dans les semaines à venir, si l’envie est là pour vous deux.</p><div class="liste">' + ids.map(function (id) {
+    ecran('choisir', '<h1>' + (deux ? 'Laquelle <span style="white-space:nowrap">vas-tu</span> offrir ?' : 'Voici ta mission') + '</h1><p>À offrir à ' + esc(S.noms[pour]) + ' dans les semaines à venir, si l’envie est là pour vous deux.</p><div class="liste">' + ids.map(function (id) {
       const c = carte(id);
       return '<label class="papier" style="--c:var(--c' + c.niveau + ')"><input type="radio" name="s" value="' + id + '"' + (deux ? '' : ' checked') + '><h2>' + esc(c.titre) + '</h2><p>' + esc(c.texte) + '</p></label>';
     }).join('') + '</div><label class="case"><input type="checkbox" id="garde"> Garder un pense-bête sur ce téléphone</label><div class="bas"><button id="ok"' + (deux ? ' disabled' : '') + '>C’est promis</button></div>', S.reglages.cap);

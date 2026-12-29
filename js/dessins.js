@@ -27,7 +27,10 @@
     /* Flamme bleue : deux flammes côte à côte */
     4: '<g transform="translate(-4 22) rotate(-9 80 100) scale(1.42 1.6)"><path d="' + FLAMME + '" fill="var(--p)"/></g>' +
       '<g transform="translate(204 22) rotate(9 -80 100) scale(-1.42 1.6)"><path d="' + FLAMME + '" fill="var(--n)" fill-opacity=".92"/></g>' +
-      '<g transform="translate(66 92) scale(.68 .84)"><path d="' + FLAMME + '" fill="var(--c)"/></g>'
+      '<g transform="translate(66 92) scale(.68 .84)"><path d="' + FLAMME + '" fill="var(--c)"/></g>',
+    /* Brasier : une couronne de flammes autour d'un cœur ardent */
+    5: '<g>' + [0, 45, 90, 135, 180, 225, 270, 315].map(function (a) { return '<g transform="rotate(' + a + ' 100 98) translate(74 2) scale(.52 .56)"><path d="' + FLAMME + '" fill="var(--' + (a % 90 ? 'n' : 'p') + ')"/></g>'; }).join('') + '</g>' +
+      '<circle cx="100" cy="98" r="44" fill="var(--c)"/><g transform="translate(66 52) scale(.68 .8)"><path d="' + FLAMME + '" fill="var(--p)"/></g>'
   };
 
   window.Dessins = {
