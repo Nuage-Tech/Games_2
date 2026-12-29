@@ -5,7 +5,7 @@ Un jeu de cartes sensuel et audacieux pour deux adultes, sur un seul téléphone
 HTML, CSS et JavaScript sans dépendance ni étape de construction. Pour l'essayer sur un ordinateur :
 `python3 -m http.server`, puis ouvrir `http://localhost:8000` (le double-clic sur `index.html` ne suffit pas, à cause du chargement des cartes).
 
-- `data/cartes.json` : 180 cartes et 50 surprises, en cinq niveaux. Une ligne par carte.
+- `data/cartes.json` : 216 cartes et 56 surprises, en cinq niveaux. Une ligne par carte.
 - `js/jeu.js` : le déroulement de la partie. `js/dessins.js` : les pochettes d'allumettes.
 - `css/jeu.css` : l'apparence. `assets/fonts/` : polices et licences.
 
