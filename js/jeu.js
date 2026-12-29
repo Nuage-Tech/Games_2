@@ -32,7 +32,7 @@
   /* « de {toi} » devient « d’Alex » ou « de Léa » */
   const phrase = function (t, moi, toi) {
     const nom = function (n) { return '<b>' + esc(n) + '</b>'; };
-    return esc(t).replace(/\b([dD]|[qQ]u)e \{toi\}/g, function (m, x) { return x + (voyelle(toi) ? '’' : 'e ') + nom(toi); })
+    return esc(t).replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»').replace(/\b([dD]|[qQ]u)e \{toi\}/g, function (m, x) { return x + (voyelle(toi) ? '’' : 'e ') + nom(toi); })
       .replace(/\{toi\}/g, function () { return nom(toi); }).replace(/\{moi\}/g, function () { return nom(moi); });
   };
   const de = function (n) { return (voyelle(n) ? 'd’' : 'de ') + esc(n); };
